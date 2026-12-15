@@ -15,6 +15,9 @@ export default function UsersPage({ token, onUnauthorized, onGoAuth }) {
     position: '',
     email: '',
   });
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState(null);
 
   useEffect(() => {
     if (!token) {
@@ -105,6 +108,38 @@ export default function UsersPage({ token, onUnauthorized, onGoAuth }) {
       setAlert({ type: 'info', text: 'მომხმარებელი წაიშალა (DELETE)!' });
     } catch (err) {
       setAlert({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleAiGenerate = async (e) => {
+    e.preventDefault();
+    if (!aiPrompt.trim() || aiLoading) return;
+    setAiLoading(true);
+    setAiResult(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/ai/generate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ prompt: aiPrompt.trim() }),
+      });
+
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'AI გენერაცია ვერ მოხერხდა');
+
+      setAiResult({ type: 'success', text: data.text });
+    } catch (err) {
+      setAiResult({ type: 'error', text: err.message });
+    } finally {
+      setAiLoading(false);
     }
   };
 
@@ -215,6 +250,25 @@ export default function UsersPage({ token, onUnauthorized, onGoAuth }) {
           })}
         </div>
       )}
+
+      <div className="sub-form" style={{ marginTop: '24px' }}>
+        <h3>✨ Gemini AI ასისტენტი</h3>
+        <form onSubmit={handleAiGenerate} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '10px' }}>
+          <input
+            type="text"
+            style={{ flex: 1, minWidth: '220px' }}
+            placeholder="შეიყვანეთ პოზიცია ან თემა აღწერისთვის..."
+            value={aiPrompt}
+            onChange={(e) => setAiPrompt(e.target.value)}
+            disabled={aiLoading}
+            required
+          />
+          <button type="submit" className="btn-primary" disabled={aiLoading || !aiPrompt.trim()}>
+            {aiLoading ? 'AI ამუშავებს...' : 'AI გენერაცია (Gemini)'}
+          </button>
+        </form>
+        {aiResult && <div className={`alert ${aiResult.type}`}>{aiResult.text}</div>}
+      </div>
     </section>
   );
 }
